@@ -1,167 +1,176 @@
-import React, { useState, useEffect } from 'react';
-import { X, Plus, Trash2, Edit3, Phone, Mail, CheckCircle, Clock, Layers, ShieldCheck, Download, RefreshCw } from 'lucide-react';
-import { MachineItem, InquiryItem } from '../types';
+import React, { useEffect, useState } from 'react';
+import { Edit3, LogOut, MessageCircle, Phone, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { api, ApiError, errorText } from '../api';
+import { CATEGORIES } from '../categories';
+import { whatsappNumber } from '../phone';
+import { CONDITIONS, COUNTRIES, INQUIRY_STATUSES, type InquiryItem, type MachineItem } from '../types';
+import { useDialog } from '../useDialog';
 
 interface AdminPanelProps {
-  isOpen: boolean;
   onClose: () => void;
   onMachineUpdated: () => void;
 }
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({
-  isOpen,
-  onClose,
-  onMachineUpdated
-}) => {
-  const [activeTab, setActiveTab] = useState<'inquiries' | 'machines' | 'add'>('inquiries');
+type MachineForm = Omit<MachineItem, 'id'>;
+
+const EMPTY_FORM: MachineForm = {
+  title: '',
+  model: '',
+  category: CATEGORIES[0].value,
+  condition: CONDITIONS[2],
+  country: COUNTRIES[0],
+  city: '',
+  year: new Date().getFullYear(),
+  price: 'استعلام قیمت (تحویل CFR)',
+  image: '',
+  specs: {},
+  description: '',
+  deliveryTerms: 'CFR بنادر ایران همراه با گواهی مبدأ و پکینگ لیست',
+  featured: false,
+};
+
+const formatDate = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+};
+
+export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, onMachineUpdated }) => {
+  const [auth, setAuth] = useState<'checking' | 'out' | 'in'>('checking');
+  const [password, setPassword] = useState('');
+  const [activeTab, setActiveTab] = useState<'inquiries' | 'machines' | 'form'>('inquiries');
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
   const [machines, setMachines] = useState<MachineItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
 
-  // New Machine Form State
-  const [newTitle, setNewTitle] = useState('');
-  const [newModel, setNewModel] = useState('');
-  const [newCategory, setNewCategory] = useState('تراش و فرز (CNC)');
-  const [newCondition, setNewCondition] = useState<'نو (New)' | 'استوک کارخانه‌ای (Factory Stock)' | 'دست‌دوم تمیز (Used/Inspected)'>('دست‌دوم تمیز (Used/Inspected)');
-  const [newCountry, setNewCountry] = useState<'آلمان 🇩🇪' | 'اتریش 🇦🇹' | 'سوئیس 🇨🇭' | 'ایتالیا 🇮🇹' | 'آمریکا 🇺🇸'>('آلمان 🇩🇪');
-  const [newCity, setNewCity] = useState('');
-  const [newYear, setNewYear] = useState(2021);
-  const [newPrice, setNewPrice] = useState('استعلام قیمت (تحویل CFR)');
-  const [newImage, setNewImage] = useState('');
-  const [newDesc, setNewDesc] = useState('');
+  const [form, setForm] = useState<MachineForm>(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [newSpecKey, setNewSpecKey] = useState('');
   const [newSpecVal, setNewSpecVal] = useState('');
-  const [specsList, setSpecsList] = useState<{ [key: string]: string }>({
-    'سیستم کنترل': 'Siemens Sinumerik',
-    'وضعیت تست': 'تست فنی در محل کارخانه انجام شده'
-  });
 
-  const fetchData = async () => {
+  useDialog(true, onClose);
+
+  const setField = <K extends keyof MachineForm>(key: K, value: MachineForm[K]) =>
+    setForm(prev => ({ ...prev, [key]: value }));
+
+  /** Runs one action: shows its error, and returns to the login form when the session has ended. */
+  const run = async (action: () => Promise<void>, done = '') => {
     setLoading(true);
+    setError('');
+    setMsg('');
     try {
-      const [inqRes, machRes] = await Promise.all([
-        fetch('/api/inquiries'),
-        fetch('/api/machines')
-      ]);
-      const inqData = await inqRes.json();
-      const machData = await machRes.json();
-
-      if (inqData.ok) setInquiries(inqData.inquiries || []);
-      if (machData.ok) setMachines(machData.machines || []);
+      await action();
+      setMsg(done);
     } catch (e) {
-      console.error(e);
+      if (e instanceof ApiError && e.status === 401) setAuth('out');
+      setError(errorText(e));
     } finally {
       setLoading(false);
     }
   };
 
+  const loadData = async () => {
+    const [inq, mach] = await Promise.all([
+      api<{ inquiries: InquiryItem[] }>('/inquiries'),
+      api<{ machines: MachineItem[] }>('/machines'),
+    ]);
+    setInquiries(inq.inquiries);
+    setMachines(mach.machines);
+  };
+
   useEffect(() => {
-    if (isOpen) {
-      fetchData();
-    }
-  }, [isOpen]);
+    run(async () => {
+      const { authenticated } = await api<{ authenticated: boolean }>('/admin/session');
+      setAuth(authenticated ? 'in' : 'out');
+      if (authenticated) await loadData();
+    });
+  }, []);
 
-  const handleUpdateStatus = async (id: string, status: InquiryItem['status']) => {
-    try {
-      const res = await fetch(`/api/inquiries/${id}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
-      });
-      const data = await res.json();
-      if (data.ok) {
-        setInquiries(prev => prev.map(i => (i.id === id ? { ...i, status } : i)));
-        setMsg('وضعیت استعلام به‌روز شد.');
-        setTimeout(() => setMsg(''), 3000);
-      }
-    } catch (e) {
-      console.error(e);
-    }
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(async () => {
+      await api('/admin/login', 'POST', { password });
+      setPassword('');
+      setAuth('in');
+      await loadData();
+    });
   };
 
-  const handleDeleteInquiry = async (id: string) => {
+  const handleLogout = () =>
+    run(async () => {
+      await api('/admin/logout', 'POST');
+      setInquiries([]);
+      setAuth('out');
+    });
+
+  const handleUpdateStatus = (id: string, status: InquiryItem['status']) =>
+    run(async () => {
+      await api(`/inquiries/${id}/status`, 'PUT', { status });
+      setInquiries(prev => prev.map(i => (i.id === id ? { ...i, status } : i)));
+    }, 'وضعیت استعلام به‌روز شد.');
+
+  const handleDeleteInquiry = (id: string) => {
     if (!window.confirm('آیا از حذف این استعلام اطمینان دارید؟')) return;
-    try {
-      const res = await fetch(`/api/inquiries/${id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (data.ok) {
-        setInquiries(prev => prev.filter(i => i.id !== id));
-      }
-    } catch (e) {
-      console.error(e);
-    }
+    run(async () => {
+      await api(`/inquiries/${id}`, 'DELETE');
+      setInquiries(prev => prev.filter(i => i.id !== id));
+    }, 'استعلام حذف شد.');
   };
 
-  const handleDeleteMachine = async (id: string) => {
+  const handleDeleteMachine = (id: string) => {
     if (!window.confirm('آیا از حذف این دستگاه از کاتالوگ اطمینان دارید؟')) return;
-    try {
-      const res = await fetch(`/api/machines/${id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (data.ok) {
-        setMachines(prev => prev.filter(m => m.id !== id));
-        onMachineUpdated();
-      }
-    } catch (e) {
-      console.error(e);
+    run(async () => {
+      await api(`/machines/${id}`, 'DELETE');
+      setMachines(prev => prev.filter(m => m.id !== id));
+      if (editingId === id) openForm(null);
+      onMachineUpdated();
+    }, 'دستگاه حذف شد.');
+  };
+
+  const openForm = (machine: MachineItem | null) => {
+    if (machine) {
+      const { id, ...fields } = machine;
+      setEditingId(id);
+      setForm(fields);
+      setActiveTab('form');
+    } else {
+      setEditingId(null);
+      setForm(EMPTY_FORM);
     }
+    setNewSpecKey('');
+    setNewSpecVal('');
   };
 
   const handleAddSpec = () => {
-    if (newSpecKey.trim() && newSpecVal.trim()) {
-      setSpecsList(prev => ({ ...prev, [newSpecKey.trim()]: newSpecVal.trim() }));
-      setNewSpecKey('');
-      setNewSpecVal('');
-    }
+    const key = newSpecKey.trim();
+    const value = newSpecVal.trim();
+    if (!key || !value) return;
+    setField('specs', { ...form.specs, [key]: value });
+    setNewSpecKey('');
+    setNewSpecVal('');
   };
 
-  const handleCreateMachine = async (e: React.FormEvent) => {
+  const handleRemoveSpec = (key: string) => {
+    const { [key]: _removed, ...rest } = form.specs;
+    setField('specs', rest);
+  };
+
+  const handleSaveMachine = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newModel.trim()) {
-      alert('لطفاً عنوان و مدل دستگاه را وارد فرمایید.');
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/machines', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: newTitle,
-          model: newModel,
-          category: newCategory,
-          condition: newCondition,
-          country: newCountry,
-          city: newCity || 'وین',
-          year: newYear,
-          price: newPrice,
-          image: newImage || 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
-          specs: specsList,
-          description: newDesc || 'دستگاه صنعتی سالم با تست سلامت در مبدأ اروپا و شرایط تحویل CFR.',
-          deliveryTerms: 'CFR بنادر ایران همراه با گواهی مبدأ و پکینگ لیست'
-        })
-      });
-
-      const data = await res.json();
-      if (data.ok) {
-        setMsg('دستگاه جدید با موفقیت به کاتالوگ اضافه شد.');
-        setNewTitle('');
-        setNewModel('');
-        setNewDesc('');
-        setActiveTab('machines');
-        fetchData();
-        onMachineUpdated();
-        setTimeout(() => setMsg(''), 3000);
-      }
-    } catch (e) {
-      console.error(e);
-    }
+    run(async () => {
+      await api(editingId ? `/machines/${editingId}` : '/machines', editingId ? 'PUT' : 'POST', form);
+      openForm(null);
+      setActiveTab('machines');
+      await loadData();
+      onMachineUpdated();
+    }, editingId ? 'تغییرات دستگاه ذخیره شد.' : 'دستگاه جدید به کاتالوگ اضافه شد.');
   };
-
-  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto" role="dialog" aria-modal="true" aria-label="پنل مدیریت">
       <div 
         className="glass-panel w-full max-w-5xl rounded-2xl overflow-hidden border border-amber-500/30 shadow-2xl relative my-6 flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
@@ -183,14 +192,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {auth === 'in' && (
+              <>
+                <button
+                  onClick={() => run(loadData)}
+                  className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-lg"
+                  title="تازه‌سازی داده‌ها"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-lg"
+                  title="خروج از پنل"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </>
+            )}
             <button
-              onClick={fetchData}
-              className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-lg"
-              title="تازه‌سازی داده‌ها"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            <button
+              aria-label="بستن"
               onClick={onClose}
               className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-lg"
             >
@@ -199,8 +220,43 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         </div>
 
+        {error && (
+          <div role="alert" className="mx-6 mt-4 p-3 bg-red-950/80 border border-red-500/40 rounded-xl text-xs text-red-300">
+            {error}
+          </div>
+        )}
+
+        {auth === 'checking' && !error && <p className="p-10 text-center text-xs text-slate-400">در حال بررسی...</p>}
+
+        {auth === 'out' && (
+          <form onSubmit={handleLogin} className="p-6 sm:p-10 w-full max-w-sm mx-auto space-y-4">
+            <label className="block text-xs font-semibold text-slate-300">
+              رمز عبور مدیریت
+              <input
+                type="password"
+                required
+                autoFocus
+                autoComplete="current-password"
+                dir="ltr"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-2 w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 rounded-xl"
+            >
+              {loading ? 'در حال ورود...' : 'ورود'}
+            </button>
+          </form>
+        )}
+
+        {auth === 'in' && (
+        <>
         {/* Tab Buttons */}
-        <div className="flex items-center gap-2 px-6 pt-4 border-b border-white/10 bg-slate-900/60">
+        <div className="flex items-center gap-2 px-6 pt-4 overflow-x-auto shrink-0 whitespace-nowrap border-b border-white/10 bg-slate-900/60">
           <button
             onClick={() => setActiveTab('inquiries')}
             className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-colors border-b-2 flex items-center gap-2 ${
@@ -230,15 +286,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
 
           <button
-            onClick={() => setActiveTab('add')}
+            onClick={() => {
+              openForm(null);
+              setActiveTab('form');
+            }}
             className={`px-4 py-2.5 text-xs font-bold rounded-t-xl transition-colors border-b-2 flex items-center gap-2 ${
-              activeTab === 'add'
+              activeTab === 'form'
                 ? 'border-amber-400 text-amber-400 bg-slate-800/80'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>افزودن دستگاه جدید</span>
+            <span>{editingId ? 'ویرایش دستگاه' : 'افزودن دستگاه جدید'}</span>
           </button>
         </div>
 
@@ -272,7 +331,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             <span className="text-xs text-slate-400">({inq.company})</span>
                           )}
                           <span className="text-[11px] text-slate-500 font-mono">
-                            {inq.createdAt}
+                            {formatDate(inq.createdAt)}
                           </span>
                         </div>
 
@@ -293,10 +352,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 : 'bg-emerald-950 text-emerald-300 border-emerald-600'
                             }`}
                           >
-                            <option value="جدید">جدید</option>
-                            <option value="در حال بررسی در اتریش">در حال بررسی در اتریش</option>
-                            <option value="استعلام قیمت ارسال شد">استعلام قیمت ارسال شد</option>
-                            <option value="تکمیل شده">تکمیل شده</option>
+                            {INQUIRY_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                           </select>
 
                           <button
@@ -320,6 +376,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             {inq.phone}
                           </a>
                         </div>
+                        {inq.whatsapp && (
+                          <div>
+                            <span className="text-slate-400">واتساپ: </span>
+                            <span className="font-mono text-slate-300 ltr-num">{inq.whatsapp}</span>
+                          </div>
+                        )}
+                        {inq.budget && (
+                          <div>
+                            <span className="text-slate-400">بودجه: </span>
+                            <span className="text-slate-200">{inq.budget}</span>
+                          </div>
+                        )}
+                        {inq.wantsCatalog && (
+                          <div className="text-emerald-400">کاتالوگ و لیست قیمت هم می‌خواهد</div>
+                        )}
                         {inq.email && (
                           <div>
                             <span className="text-slate-400">ایمیل: </span>
@@ -353,12 +424,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <span>تماس تلفنی</span>
                         </a>
                         <a
-                          href={`https://wa.me/${inq.phone.replace(/[^0-9]/g, '')}`}
+                          href={`https://wa.me/${whatsappNumber(inq.whatsapp || inq.phone)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 text-white"
                         >
-                          <i className="fa-brands fa-whatsapp"></i>
+                          <MessageCircle className="w-3.5 h-3.5" />
                           <span>ارسال پیام واتس‌اپ</span>
                         </a>
                       </div>
@@ -394,6 +465,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                   <div className="flex items-center gap-2">
                     <button
+                      onClick={() => openForm(m)}
+                      className="p-2 text-slate-400 hover:text-amber-400 bg-slate-800 rounded-lg transition-colors"
+                      title="ویرایش"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
                       onClick={() => handleDeleteMachine(m.id)}
                       className="p-2 text-slate-400 hover:text-red-400 bg-slate-800 rounded-lg transition-colors"
                       title="حذف از کاتالوگ"
@@ -407,8 +485,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
 
           {/* TAB 3: ADD NEW MACHINE */}
-          {activeTab === 'add' && (
-            <form onSubmit={handleCreateMachine} className="space-y-4">
+          {activeTab === 'form' && (
+            <form onSubmit={handleSaveMachine} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
@@ -417,8 +495,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <input
                     type="text"
                     required
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
+                    value={form.title}
+                    onChange={(e) => setField('title', e.target.value)}
                     placeholder="مثلاً: دستگاه فرز ۵ محور سی‌ان‌سی پرسرعت"
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                   />
@@ -431,8 +509,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <input
                     type="text"
                     required
-                    value={newModel}
-                    onChange={(e) => setNewModel(e.target.value)}
+                    value={form.model}
+                    onChange={(e) => setField('model', e.target.value)}
                     placeholder="DMG MORI DMU 50"
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono text-left"
                     dir="ltr"
@@ -446,18 +524,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     دسته‌بندی
                   </label>
                   <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
+                    value={form.category}
+                    onChange={(e) => setField('category', e.target.value)}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                   >
-                    <option value="تراش و فرز (CNC)">تراش و فرز (CNC)</option>
-                    <option value="پرس‌های هیدرولیک و مکانیکی">پرس‌های هیدرولیک و مکانیکی</option>
-                    <option value="برش لیزر و حکاکی">برش لیزر و حکاکی</option>
-                    <option value="ربات‌های صنعتی و اتوماسیون">ربات‌های صنعتی و اتوماسیون</option>
-                    <option value="خطوط تولید و کارخانجات">خطوط تولید و کارخانجات</option>
-                    <option value="صنایع کارتن‌سازی و بسته‌بندی">صنایع کارتن‌سازی و بسته‌بندی</option>
-                    <option value="صنایع پلاستیک و چاپ">صنایع پلاستیک و چاپ</option>
-                    <option value="کمپرسورهای هوا و گاز">کمپرسورهای هوا و گاز</option>
+                    {!CATEGORIES.some(c => c.value === form.category) && <option>{form.category}</option>}
+                    {CATEGORIES.map(c => <option key={c.value}>{c.value}</option>)}
                   </select>
                 </div>
 
@@ -466,15 +538,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     کشور سازنده / مبدأ
                   </label>
                   <select
-                    value={newCountry}
-                    onChange={(e) => setNewCountry(e.target.value as any)}
+                    value={form.country}
+                    onChange={(e) => setField('country', e.target.value as MachineForm['country'])}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                   >
-                    <option value="آلمان 🇩🇪">آلمان 🇩🇪</option>
-                    <option value="اتریش 🇦🇹">اتریش 🇦🇹</option>
-                    <option value="سوئیس 🇨🇭">سوئیس 🇨🇭</option>
-                    <option value="ایتالیا 🇮🇹">ایتالیا 🇮🇹</option>
-                    <option value="آمریکا 🇺🇸">آمریکا 🇺🇸</option>
+                    {COUNTRIES.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
 
@@ -483,13 +551,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     وضعیت فنی
                   </label>
                   <select
-                    value={newCondition}
-                    onChange={(e) => setNewCondition(e.target.value as any)}
+                    value={form.condition}
+                    onChange={(e) => setField('condition', e.target.value as MachineForm['condition'])}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                   >
-                    <option value="دست‌دوم تمیز (Used/Inspected)">دست‌دوم تمیز (Used/Inspected)</option>
-                    <option value="استوک کارخانه‌ای (Factory Stock)">استوک کارخانه‌ای (Factory Stock)</option>
-                    <option value="نو (New)">نو (New)</option>
+                    {CONDITIONS.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
               </div>
@@ -501,8 +567,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </label>
                   <input
                     type="text"
-                    value={newCity}
-                    onChange={(e) => setNewCity(e.target.value)}
+                    value={form.city}
+                    onChange={(e) => setField('city', e.target.value)}
                     placeholder="وین / مونیخ / زوریخ"
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   />
@@ -514,8 +580,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </label>
                   <input
                     type="number"
-                    value={newYear}
-                    onChange={(e) => setNewYear(Number(e.target.value))}
+                    value={form.year}
+                    onChange={(e) => setField('year', Number(e.target.value))}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none font-mono"
                   />
                 </div>
@@ -526,8 +592,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </label>
                   <input
                     type="text"
-                    value={newPrice}
-                    onChange={(e) => setNewPrice(e.target.value)}
+                    value={form.price}
+                    onChange={(e) => setField('price', e.target.value)}
                     placeholder="استعلام قیمت (تحویل CFR)"
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   />
@@ -540,8 +606,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={newImage}
-                  onChange={(e) => setNewImage(e.target.value)}
+                  value={form.image}
+                  onChange={(e) => setField('image', e.target.value)}
                   placeholder="https://images.unsplash.com/..."
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none font-mono text-left"
                   dir="ltr"
@@ -554,8 +620,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </label>
                 <textarea
                   rows={3}
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
+                  value={form.description}
+                  onChange={(e) => setField('description', e.target.value)}
                   placeholder="وضعیت سلامت مکانیکی، الکتریکی، دقت هندسی و مدارک..."
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs text-white focus:outline-none"
                 ></textarea>
@@ -592,12 +658,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </div>
 
                 <div className="flex flex-wrap gap-2 pt-2">
-                  {Object.entries(specsList).map(([k, v]) => (
+                  {Object.entries(form.specs).map(([k, v]) => (
                     <span
                       key={k}
                       className="text-[11px] px-2.5 py-1 bg-slate-800 rounded-md text-slate-200 border border-white/5"
                     >
                       {k}: <strong className="text-amber-400 font-mono">{v}</strong>
+                      <button
+                        type="button"
+                        aria-label={`حذف ${k}`}
+                        onClick={() => handleRemoveSpec(k)}
+                        className="mr-2 text-slate-400 hover:text-red-400"
+                      >
+                        ×
+                      </button>
                     </span>
                   ))}
                 </div>
@@ -605,13 +679,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <button
                 type="submit"
+                disabled={loading}
                 className="w-full py-3 text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 rounded-xl shadow-md shadow-amber-500/20"
               >
-                ثبت و انتشار دستگاه در کاتالوگ سایت
+                {editingId ? 'ذخیره تغییرات' : 'ثبت و انتشار دستگاه در کاتالوگ سایت'}
               </button>
             </form>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

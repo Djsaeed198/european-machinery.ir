@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Customer inquiries and catalog (runtime data)
+data/

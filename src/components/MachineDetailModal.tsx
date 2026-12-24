@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, CheckCircle2, ShieldAlert, Ship, MapPin, Calendar, FileText, Phone } from 'lucide-react';
+import { X, CheckCircle2, ShieldAlert, Ship, MapPin, Calendar, FileText, Phone, MessageCircle } from 'lucide-react';
 import { MachineItem } from '../types';
+import { useDialog } from '../useDialog';
 
 interface MachineDetailModalProps {
   machine: MachineItem | null;
@@ -13,10 +14,12 @@ export const MachineDetailModal: React.FC<MachineDetailModalProps> = ({
   onClose,
   onRequestQuote
 }) => {
+  useDialog(machine !== null, onClose);
+
   if (!machine) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto" role="dialog" aria-modal="true" aria-label={machine.title} onClick={onClose}>
       <div 
         className="glass-panel w-full max-w-3xl rounded-2xl overflow-hidden border border-white/20 shadow-2xl relative my-8"
         onClick={(e) => e.stopPropagation()}
@@ -34,6 +37,7 @@ export const MachineDetailModal: React.FC<MachineDetailModalProps> = ({
           </div>
 
           <button
+            aria-label="بستن"
             onClick={onClose}
             className="p-1.5 text-slate-400 hover:text-white bg-slate-800 rounded-lg transition-colors"
           >
@@ -42,7 +46,7 @@ export const MachineDetailModal: React.FC<MachineDetailModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+        <div className="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
           {/* Main Image & Key Badges */}
           <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-950 border border-white/10">
             <img
@@ -128,7 +132,7 @@ export const MachineDetailModal: React.FC<MachineDetailModalProps> = ({
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-emerald-400 bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-700/50 rounded-xl transition-colors"
             >
-              <i className="fa-brands fa-whatsapp text-sm"></i>
+              <MessageCircle className="w-3.5 h-3.5" />
               <span>استعلام فوری در واتس‌اپ</span>
             </a>
 

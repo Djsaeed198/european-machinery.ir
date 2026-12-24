@@ -81,7 +81,10 @@ export const ProductionLines: React.FC<ProductionLinesProps> = ({ onSelectCatego
         {/* Showcase Factory Banner */}
         <div className="mb-12 rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950 group">
           <img
-            src="/assets/aistudio/f5830aad-fdc1-44ac-816f-05d2aa6aa690_632d8371.png"
+            src="/images/production-lines.webp"
+            width={1376}
+            height={768}
+            loading="lazy" decoding="async"
             alt="واردات ماشین‌آلات صنعتی اروپا - نو و دست‌دوم - دفاتر: اتریش و تهران"
             className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-101"
           />

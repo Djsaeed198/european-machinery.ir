@@ -33,7 +33,6 @@ export const PortfolioShowcase: React.FC<{ onRequestInquiry: (name: string) => v
   const [filter, setFilter] = useState('همه');
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(9);
-  const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
 
   const projects: ProjectItem[] = [
     // --- 6 Original Delivered Projects ---

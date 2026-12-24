@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { BookOpen, Calendar, Clock, ArrowLeft, X, Share2, CheckCircle2 } from 'lucide-react';
+import { useDialog } from '../useDialog';
 
 export const BlogSection: React.FC = () => {
   const [activeArticle, setActiveArticle] = useState<null | typeof articles[0]>(null);
+  useDialog(activeArticle !== null, () => setActiveArticle(null));
 
   const articles = [
     {
@@ -126,6 +128,7 @@ export const BlogSection: React.FC = () => {
                   <img
                     src={art.image}
                     alt={art.title}
+                    loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute top-3 right-3">
@@ -175,12 +178,13 @@ export const BlogSection: React.FC = () => {
 
       {/* Article Detail Modal */}
       {activeArticle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto" role="dialog" aria-modal="true" aria-label={activeArticle.title} onClick={() => setActiveArticle(null)}>
           <div 
-            className="glass-panel w-full max-w-2xl rounded-2xl overflow-hidden border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative my-8"
+            className="glass-panel w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative my-8"
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              aria-label="بستن"
               onClick={() => setActiveArticle(null)}
               className="absolute top-4 left-4 p-1.5 text-slate-400 hover:text-white bg-slate-800 rounded-lg cursor-pointer"
             >

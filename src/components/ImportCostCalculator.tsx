@@ -5,11 +5,19 @@ interface ImportCostCalculatorProps {
   onRequestProforma: (infoText: string) => void;
 }
 
+const EQUIPMENT = [
+  { duty: 0.3, label: 'دستگاه‌های تراش و فرز CNC (تقریباً ۳۰٪)' },
+  { duty: 0.25, label: 'پرس‌های هیدرولیک و قالب‌سازی (تقریباً ۲۵٪)' },
+  { duty: 0.2, label: 'ربات‌های صنعتی و اتوماسیون (تقریباً ۲۰٪)' },
+  { duty: 0.15, label: 'کمپرسورها و پمپ‌های صنعتی (تقریباً ۱۵٪)' },
+  { duty: 0.2, label: 'خطوط کامل تولید کارخانجات (تقریباً ۲۰٪ معافیت تولیدی)' },
+];
+
 export const ImportCostCalculator: React.FC<ImportCostCalculatorProps> = ({ onRequestProforma }) => {
   const [euroPrice, setEuroPrice] = useState<number>(85000);
   const [exchangeRate, setExchangeRate] = useState<number>(72000);
-  const [dutyRate, setDutyRate] = useState<number>(0.30);
-  const [hasCalculated, setHasCalculated] = useState<boolean>(true);
+  const [equipment, setEquipment] = useState(0);
+  const dutyRate = EQUIPMENT[equipment].duty;
 
   // Math
   const baseToman = (euroPrice || 0) * (exchangeRate || 0);
@@ -50,7 +58,6 @@ export const ImportCostCalculator: React.FC<ImportCostCalculatorProps> = ({ onRe
                 value={euroPrice || ''}
                 onChange={(e) => {
                   setEuroPrice(Number(e.target.value));
-                  setHasCalculated(true);
                 }}
                 placeholder="مثلاً 85000"
                 className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500 font-mono text-left"
@@ -69,7 +76,6 @@ export const ImportCostCalculator: React.FC<ImportCostCalculatorProps> = ({ onRe
                 value={exchangeRate || ''}
                 onChange={(e) => {
                   setExchangeRate(Number(e.target.value));
-                  setHasCalculated(true);
                 }}
                 className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500 font-mono text-left"
                 dir="ltr"
@@ -81,18 +87,15 @@ export const ImportCostCalculator: React.FC<ImportCostCalculatorProps> = ({ onRe
                 نوع تجهیزات (جهت اعمال نرخ تقریبی حقوق گمرکی)
               </label>
               <select
-                value={dutyRate}
+                value={equipment}
                 onChange={(e) => {
-                  setDutyRate(Number(e.target.value));
-                  setHasCalculated(true);
+                  setEquipment(Number(e.target.value));
                 }}
                 className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-500 cursor-pointer"
               >
-                <option value={0.30}>دستگاه‌های تراش و فرز CNC (تقریباً ۳۰٪)</option>
-                <option value={0.25}>پرس‌های هیدرولیک و قالب‌سازی (تقریباً ۲۵٪)</option>
-                <option value={0.20}>ربات‌های صنعتی و اتوماسیون (تقریباً ۲۰٪)</option>
-                <option value={0.15}>کمپرسورها و پمپ‌های صنعتی (تقریباً ۱۵٪)</option>
-                <option value={0.20}>خطوط کامل تولید کارخانجات (تقریباً ۲۰٪ معافیت تولیدی)</option>
+                {EQUIPMENT.map((e, i) => (
+                  <option key={e.label} value={i}>{e.label}</option>
+                ))}
               </select>
             </div>
           </div>

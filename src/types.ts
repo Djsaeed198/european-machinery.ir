@@ -1,10 +1,25 @@
+export const CONDITIONS = [
+  'نو (New)',
+  'استوک کارخانه‌ای (Factory Stock)',
+  'دست‌دوم تمیز (Used/Inspected)',
+] as const;
+
+export const COUNTRIES = ['آلمان 🇩🇪', 'اتریش 🇦🇹', 'سوئیس 🇨🇭', 'ایتالیا 🇮🇹', 'آمریکا 🇺🇸'] as const;
+
+export const INQUIRY_STATUSES = [
+  'جدید',
+  'در حال بررسی در اتریش',
+  'استعلام قیمت ارسال شد',
+  'تکمیل شده',
+] as const;
+
 export interface MachineItem {
   id: string;
   title: string;
   model: string;
   category: string;
-  condition: 'نو (New)' | 'استوک کارخانه‌ای (Factory Stock)' | 'دست‌دوم تمیز (Used/Inspected)';
-  country: 'آلمان 🇩🇪' | 'اتریش 🇦🇹' | 'سوئیس 🇨🇭' | 'ایتالیا 🇮🇹' | 'آمریکا 🇺🇸';
+  condition: (typeof CONDITIONS)[number];
+  country: (typeof COUNTRIES)[number];
   city: string;
   year: number;
   price: string;
@@ -19,6 +34,7 @@ export interface InquiryItem {
   id: string;
   name: string;
   phone: string;
+  whatsapp?: string;
   email?: string;
   company?: string;
   serviceType: string;
@@ -27,16 +43,7 @@ export interface InquiryItem {
   machineTitle?: string;
   message: string;
   budget?: string;
-  status: 'جدید' | 'در حال بررسی در اتریش' | 'استعلام قیمت ارسال شد' | 'تکمیل شده';
+  wantsCatalog?: boolean;
+  status: (typeof INQUIRY_STATUSES)[number];
   createdAt: string;
-}
-
-export interface StatsData {
-  totalMachines: number;
-  totalInquiries: number;
-  pendingInquiries: number;
-  countriesAvailable: number;
-  cfrShipmentsYear: number;
-  activeOffices: number;
-  experienceYears: number;
 }

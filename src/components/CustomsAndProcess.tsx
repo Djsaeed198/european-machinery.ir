@@ -139,7 +139,10 @@ export const CustomsAndProcess: React.FC = () => {
           </div>
           <div className="max-w-4xl mx-auto rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950 group">
             <img
-              src="/assets/aistudio/photo_2026-01-09_12-18-41_fa44e0ce.jpg"
+              src="/images/customs.webp"
+              width={928}
+              height={1152}
+              loading="lazy" decoding="async"
               alt="پوستر نحوه همکاری با European Machinery و ادامه فرآیند واردات"
               className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-101"
             />

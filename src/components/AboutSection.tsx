@@ -10,7 +10,10 @@ export const AboutSection: React.FC = () => {
           <div className="lg:col-span-5 relative">
             <div className="relative aspect-[4/5] rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950 group">
               <img
-                src="/assets/aistudio/20_____________________________f615628d.png"
+                src="/images/about-office.webp"
+                width={1376}
+                height={768}
+                loading="lazy" decoding="async"
                 alt="۲۰ سال تجربه واردات ماشین آلات صنعتی European Machinery"
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
@@ -96,7 +99,10 @@ export const AboutSection: React.FC = () => {
         <div className="mt-14 glass-panel rounded-2xl overflow-hidden border border-white/10 shadow-2xl relative group">
           <div className="relative aspect-[21/7] sm:aspect-[21/6] w-full bg-slate-950 overflow-hidden">
             <img
-              src="/assets/aistudio/Whisk_2f7e90bc4a_67f82608.jpg"
+              src="/images/about-wide-1.webp"
+              width={1408}
+              height={768}
+              loading="lazy" decoding="async"
               alt="دفتر مرکزی در اتریش و دفتر تهران European Machinery"
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-102"
             />
@@ -136,7 +142,10 @@ export const AboutSection: React.FC = () => {
 
           <div className="rounded-xl overflow-hidden border border-white/10 bg-slate-950 shadow-inner group">
             <img
-              src="/assets/aistudio/Whisk_bd0bb1fe75_478c47fb.jpg"
+              src="/images/about-wide-2.webp"
+              width={1408}
+              height={768}
+              loading="lazy" decoding="async"
               alt="نقشه سورسینگ بین‌المللی و شبکه جهانی European Machinery"
               className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-102"
             />

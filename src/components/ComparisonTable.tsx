@@ -102,7 +102,10 @@ export const ComparisonTable: React.FC = () => {
         {/* Bilateral Trade Banner */}
         <div className="mt-10 rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950 group">
           <img
-            src="/assets/aistudio/dbfdeb88-d106-4ca9-849a-81b8671ef8f2_b5f840e4.png"
+            src="/images/comparison.webp"
+            width={1408}
+            height={768}
+            loading="lazy" decoding="async"
             alt="مجموعه European Machinery - واردات مستقیم ماشین‌آلات صنعتی از اروپا به ایران - اتریش به تهران"
             className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-101"
           />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle, ArrowLeft } from 'lucide-react';
+import { ChevronDown, HelpCircle, ArrowLeft, MessageCircle } from 'lucide-react';
 
 export const FaqSection: React.FC = () => {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
@@ -86,7 +86,7 @@ export const FaqSection: React.FC = () => {
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-bold"
           >
-            <i className="fa-brands fa-whatsapp text-sm"></i>
+            <MessageCircle className="w-3.5 h-3.5" />
             <span>پاسخ مستقیم در واتساپ (۰۹۲۳۱۵۰۵۱۰۰)</span>
             <ArrowLeft className="w-3.5 h-3.5" />
           </a>

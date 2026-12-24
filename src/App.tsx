@@ -3,17 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { lazy, Suspense, useEffect, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUpLeft,
   BadgeCheck,
   Boxes,
-  Building2,
   Check,
   ChevronDown,
   ChevronLeft,
-  Clock3,
   Factory,
   FileText,
   Globe2,
@@ -25,27 +23,20 @@ import {
   Phone,
   Search,
   ShieldCheck,
-  Sparkles,
   Truck,
   X,
   Zap,
   Settings,
-  Ship,
-  Layers,
   Filter,
-  Calendar,
-  ExternalLink,
   Download,
-  Star,
   CheckCircle2,
-  HelpCircle,
   Calculator,
-  BookOpen,
 } from 'lucide-react'
 
-import { MachineItem, InquiryItem, StatsData } from './types'
+import { api, errorText } from './api'
+import { CATEGORIES } from './categories'
+import { COUNTRIES, type MachineItem } from './types'
 import { MachineDetailModal } from './components/MachineDetailModal'
-import { AdminPanel } from './components/AdminPanel'
 import { CfrCalculator } from './components/CfrCalculator'
 import { CustomsAndProcess } from './components/CustomsAndProcess'
 import { ProductionLines } from './components/ProductionLines'
@@ -60,6 +51,24 @@ import { BlogSection } from './components/BlogSection'
 import { TehranMapSection } from './components/TehranMapSection'
 import { AboutSection } from './components/AboutSection'
 
+// Visitors never need the admin code, so it is downloaded only when opened.
+const AdminPanel = lazy(() => import('./components/AdminPanel').then(m => ({ default: m.AdminPanel })))
+
+const DEVICE_TYPES = [
+  ['CNC و ماشین‌ابزار', 'تراش و فرز CNC'],
+  ['پرس و فلزکاری', 'پرس‌های هیدرولیک و مکانیکی'],
+  ['برش لیزر فایبر', 'برش لیزر فایبر صنعتی'],
+  ['رباتیک و اتوماسیون', 'رباتیک و اتوماسیون صنعتی'],
+  ['خط تولید کامل', 'خط کامل کارخانجات (تایر، لبنیات، کارتن)'],
+  ['بسته‌بندی و کارتن‌سازی', 'بسته‌بندی و کارتن‌سازی'],
+  ['صنایع پلاستیک و چاپ', 'صنایع پلاستیک و اکسترودر'],
+  ['کمپرسورهای هوا', 'کمپرسورهای اسکرو و فشارقوی'],
+  ['سایر', 'سایر تجهیزات صنعتی'],
+]
+
+const scrollToId = (id: string) =>
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+
 const services = [
   { icon: Globe2, title: 'تأمین مستقیم از اروپا', text: 'دسترسی مستقیم به شبکه فروشندگان و کارخانه‌های معتبر اروپا، بدون واسطه.' },
   { icon: Boxes, title: 'سبد کامل ماشین‌آلات', text: 'از CNC و پرس تا خطوط تولید کامل، متناسب با نیاز هر صنعت.' },
@@ -67,17 +76,6 @@ const services = [
   { icon: Truck, title: 'تحویل CFR بنادر ایران', text: 'مدیریت حمل‌ونقل و تشریفات واردات تا تحویل ایمن در مقصد.' },
   { icon: ShieldCheck, title: 'بازرسی پیش از خرید', text: 'بازدید و کنترل دقیق دستگاه در محل فروشنده پیش از نهایی‌سازی.' },
   { icon: Headphones, title: 'مشاوره تا راه‌اندازی', text: 'همراهی کارشناسان ما از انتخاب دستگاه تا نصب و بهره‌برداری.' },
-]
-
-const quickCategories = [
-  ['CNC', 'تراش و فرز (CNC)'],
-  ['Press', 'پرس‌های هیدرولیک و مکانیکی'],
-  ['Weld', 'جوش و برش صنعتی'],
-  ['Robot', 'ربات‌های صنعتی و اتوماسیون'],
-  ['Air', 'کمپرسورهای هوا و گاز'],
-  ['Pack', 'صنایع کارتن‌سازی و بسته‌بندی'],
-  ['Wood', 'صنایع چوب و نئوپان'],
-  ['Laser', 'برش لیزر فایبر و حکاکی'],
 ]
 
 const process = [
@@ -93,7 +91,6 @@ export default function Page() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [catalogModalOpen, setCatalogModalOpen] = useState(false)
-  const [lang, setLang] = useState<'fa' | 'de' | 'en'>('fa')
 
   // Backend state
   const [machines, setMachines] = useState<MachineItem[]>([])
@@ -102,7 +99,6 @@ export default function Page() {
   const [selectedCountry, setSelectedCountry] = useState<string>('همه')
   const [selectedMachine, setSelectedMachine] = useState<MachineItem | null>(null)
   const [adminOpen, setAdminOpen] = useState(false)
-  const [stats, setStats] = useState<StatsData | null>(null)
 
   // Form state
   const [name, setName] = useState('')
@@ -112,37 +108,27 @@ export default function Page() {
   const [deviceCondition, setDeviceCondition] = useState('دست‌دوم با برگه کارشناسی')
   const [budget, setBudget] = useState('۱ تا ۳ میلیارد تومان')
   const [message, setMessage] = useState('')
+  const [wantsCatalog, setWantsCatalog] = useState(true)
+  const [requestedMachine, setRequestedMachine] = useState<MachineItem | null>(null)
   const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [toastMsg, setToastMsg] = useState('')
   const [isScrolled, setIsScrolled] = useState(false)
 
   const fetchMachines = async () => {
     try {
-      const res = await fetch('/api/machines')
-      const data = await res.json()
-      if (data.ok) {
-        setMachines(data.machines || [])
-      }
+      const data = await api<{ machines: MachineItem[] }>('/machines')
+      setMachines(data.machines)
+      setCatalogState('ready')
     } catch (err) {
       console.error('Error fetching machines:', err)
-    }
-  }
-
-  const fetchStats = async () => {
-    try {
-      const res = await fetch('/api/stats')
-      const data = await res.json()
-      if (data.ok) {
-        setStats(data.stats)
-      }
-    } catch (err) {
-      console.error('Error fetching stats:', err)
+      setCatalogState('error')
     }
   }
 
   useEffect(() => {
     fetchMachines()
-    fetchStats()
 
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 25)
@@ -175,81 +161,68 @@ export default function Page() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!name.trim() || !phone.trim()) return
-
     setLoading(true)
+    setFormError('')
     try {
-      const res = await fetch('/api/inquiry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          phone,
-          whatsapp,
-          budget,
-          serviceType: `خرید ${deviceType} (${deviceCondition})`,
-          category: deviceType,
-          message: message || `درخواست استعلام قیمت برای ${deviceType} - بودجه: ${budget}`,
-        }),
+      await api('/inquiry', 'POST', {
+        name,
+        phone,
+        whatsapp,
+        budget,
+        serviceType: `خرید ${deviceType} (${deviceCondition})`,
+        category: deviceType,
+        machineId: requestedMachine?.id,
+        machineTitle: requestedMachine ? `${requestedMachine.title} (${requestedMachine.model})` : undefined,
+        message: message || `درخواست استعلام قیمت برای ${deviceType} - بودجه: ${budget}`,
+        wantsCatalog,
       })
-      const data = await res.json()
-      if (data.ok) {
-        setSubmitted(true)
-        setToastMsg('استعلام شما با موفقیت ثبت شد. کارشناسان وین و تهران در اسرع وقت تماس خواهند گرفت.')
-        setName('')
-        setPhone('')
-        setWhatsapp('')
-        setMessage('')
-        fetchStats()
-        setTimeout(() => setToastMsg(''), 5000)
-      }
-    } catch (e) {
-      console.error(e)
       setSubmitted(true)
+      setToastMsg('استعلام شما با موفقیت ثبت شد. کارشناسان وین و تهران در اسرع وقت تماس خواهند گرفت.')
+      setTimeout(() => setToastMsg(''), 5000)
+      setName('')
+      setPhone('')
+      setWhatsapp('')
+      setMessage('')
+      setRequestedMachine(null)
+    } catch (err) {
+      setFormError(errorText(err))
     } finally {
       setLoading(false)
     }
   }
 
-  const handleQuickCategoryClick = (catTitle: string) => {
-    setSelectedCategory(catTitle)
-    const el = document.getElementById('catalog-items')
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-    }
+  const startInquiry = (text: string, type?: string, machine: MachineItem | null = null) => {
+    if (type) setDeviceType(type)
+    setMessage(text)
+    setRequestedMachine(machine)
+    setSubmitted(false)
+    setFormError('')
+    scrollToId('contact')
   }
 
-  const handleRequestQuote = (machine: MachineItem) => {
-    setDeviceType(machine.category)
-    setMessage(`درخواست استعلام قیمت و پیش‌فاکتور (CFR) برای دستگاه ${machine.title} (${machine.model}) - کد ${machine.id}`)
-    const el = document.getElementById('contact')
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-    }
+  const handleQuickCategoryClick = (category: string) => {
+    setSelectedCategory(category)
+    scrollToId('catalog-items')
   }
 
-  const handleCfrQuoteRequested = (info: { origin: string; dest: string; cargo: string; time: string }) => {
-    setDeviceType('استعلام حمل دریایی CFR')
-    setMessage(`درخواست استعلام ترانزیت CFR از ${info.origin} به ${info.dest} با ${info.cargo} (مدت تخمینی: ${info.time})`)
-    const el = document.getElementById('contact')
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-    }
-  }
+  const handleRequestQuote = (machine: MachineItem) =>
+    startInquiry(
+      `درخواست استعلام قیمت و پیش‌فاکتور (CFR) برای ${machine.title} (${machine.model}) - کد ${machine.id}`,
+      machine.category,
+      machine,
+    )
 
-  const handleProformaFromCalc = (calcNote: string) => {
-    setMessage(calcNote)
-    const el = document.getElementById('contact')
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-    }
-  }
+  const handleCfrQuoteRequested = (info: { origin: string; dest: string; cargo: string; time: string }) =>
+    startInquiry(
+      `درخواست استعلام ترانزیت CFR از ${info.origin} به ${info.dest} با ${info.cargo} (مدت تخمینی: ${info.time})`,
+      'استعلام حمل دریایی CFR',
+    )
 
   return (
     <main className="site-shell">
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-emerald-950 border border-emerald-500 text-emerald-200 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2 text-xs font-bold animate-bounce">
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-emerald-950 border border-emerald-500 text-emerald-200 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2 text-xs font-bold " role="status">
           <CheckCircle2 size={16} className="text-emerald-400" />
           <span>{toastMsg}</span>
         </div>
@@ -267,44 +240,6 @@ export default function Page() {
                 دفتر اتریش (وین) · دفتر تهران · پاسخگویی در تمام روزهای کاری
               </span>
             </div>
-
-            <div className="flex items-center gap-3">
-              {/* Language Switch */}
-              <div className="flex items-center gap-1.5 text-[11px] font-mono bg-slate-900 px-2 py-0.5 rounded border border-white/10">
-                <button
-                  onClick={() => setLang('fa')}
-                  className={`hover:text-amber-400 cursor-pointer ${lang === 'fa' ? 'text-amber-400 font-bold' : 'text-slate-400'}`}
-                >
-                  🇮🇷 FA
-                </button>
-                <span className="text-slate-600">|</span>
-                <button
-                  onClick={() => setLang('de')}
-                  className={`hover:text-amber-400 cursor-pointer ${lang === 'de' ? 'text-amber-400 font-bold' : 'text-slate-400'}`}
-                >
-                  🇦🇹 DE
-                </button>
-                <span className="text-slate-600">|</span>
-                <button
-                  onClick={() => setLang('en')}
-                  className={`hover:text-amber-400 cursor-pointer ${lang === 'en' ? 'text-amber-400 font-bold' : 'text-slate-400'}`}
-                >
-                  🇬🇧 EN
-                </button>
-              </div>
-
-              <button
-                onClick={() => setAdminOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs text-amber-400 hover:text-amber-300 font-semibold bg-slate-900/80 px-2.5 py-0.5 rounded border border-amber-500/30 cursor-pointer"
-                title="پنل مدیریت آسان"
-              >
-                <Settings size={13} />
-                <span>پنل مدیریت</span>
-                {stats?.pendingInquiries ? (
-                  <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                ) : null}
-              </button>
-            </div>
           </div>
         )}
 
@@ -312,7 +247,9 @@ export default function Page() {
         <header className={`navbar transition-all duration-300 ${isScrolled ? 'scrolled shadow-2xl' : ''}`}>
           <a href="#top" className="brand" aria-label="European Machinery home">
             <img
-              src="/logo.png"
+              src="/images/logo.webp"
+              width={400}
+              height={151}
               alt="European Machinery"
               className="h-10 sm:h-12 w-auto object-contain drop-shadow-md transition-transform hover:scale-105"
             />
@@ -355,7 +292,7 @@ export default function Page() {
 
             <button
               onClick={() => setCatalogModalOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-400 hover:text-amber-300 bg-slate-900 border border-amber-500/30 rounded-xl cursor-pointer"
+              className="nav-catalog inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-400 hover:text-amber-300 bg-slate-900 border border-amber-500/30 rounded-xl cursor-pointer"
             >
               <Download size={14} />
               <span>کاتالوگ ۲۰۲۶</span>
@@ -375,7 +312,8 @@ export default function Page() {
 
             <button
               className="menu-button"
-              aria-label="باز کردن منو"
+              aria-label={menuOpen ? 'بستن منو' : 'باز کردن منو'}
+              aria-expanded={menuOpen}
               onClick={() => setMenuOpen(!menuOpen)}
             >
               {menuOpen ? <X /> : <Menu />}
@@ -392,6 +330,13 @@ export default function Page() {
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSearchOpen(false)
+                if (e.key === 'Enter') {
+                  setSearchOpen(false)
+                  scrollToId('catalog-items')
+                }
+              }}
               placeholder="جستجوی مدل (مثلاً: DMG MORI، TRUMPF، KUKA) یا دسته‌بندی..."
             />
             {searchQuery && (
@@ -402,9 +347,9 @@ export default function Page() {
                 پاک کردن
               </button>
             )}
-            <span onClick={() => setSearchOpen(false)} className="cursor-pointer">
+            <button type="button" onClick={() => setSearchOpen(false)} className="text-xs text-slate-400 hover:text-white cursor-pointer">
               بستن
-            </span>
+            </button>
           </div>
         </div>
       )}
@@ -437,7 +382,7 @@ export default function Page() {
                   className="button button-ghost cursor-pointer"
                 >
                   <Download size={16} className="text-amber-400" />
-                  <span>دانلود کاتالوگ ۲۰۲۶</span>
+                  <span>دریافت کاتالوگ ۲۰۲۶</span>
                 </button>
                 <a href="#contact" className="button button-ghost">
                   ثبت درخواست خرید <ArrowUpLeft size={17} />
@@ -459,7 +404,10 @@ export default function Page() {
             <div className="lg:col-span-5 relative">
               <div className="relative rounded-2xl overflow-hidden border border-amber-500/30 shadow-2xl bg-slate-950/80 backdrop-blur-md p-2 group hover:border-amber-400 transition-all">
                 <img
-                  src="/assets/aistudio/__________________________9b704415.jpg"
+                  src="/images/hero-poster.webp"
+                  width={1440}
+                  height={736}
+                  fetchPriority="high"
                   alt="واردات ماشین آلات صنعتی نو و دست دوم از اروپا - مشاوره رایگان"
                   className="w-full h-auto rounded-xl object-cover transition-transform duration-700 group-hover:scale-102"
                 />
@@ -548,7 +496,10 @@ export default function Page() {
           {/* Services Infographic Banner */}
           <div className="mb-12 rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950 group">
             <img
-              src="/assets/aistudio/_________4b7e2405.jpg"
+              src="/images/services.webp"
+              width={1488}
+              height={704}
+              loading="lazy" decoding="async"
               alt="خدمات ما - European Machinery"
               className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-101"
             />
@@ -574,18 +525,13 @@ export default function Page() {
 
       {/* Portfolio Showcase (Real Delivered Projects) */}
       <PortfolioShowcase
-        onRequestInquiry={(machineName) => {
-          setDeviceType(machineName)
-          setMessage(`درخواست استعلام برای دستگاه مشابه با "${machineName}"`)
-          const el = document.getElementById('contact')
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth' })
-          }
-        }}
+        onRequestInquiry={(name) =>
+          startInquiry(`درخواست استعلام برای دستگاه مشابه با "${name}"`, name)
+        }
       />
 
       {/* Interactive Import Cost Calculator */}
-      <ImportCostCalculator onRequestProforma={handleProformaFromCalc} />
+      <ImportCostCalculator onRequestProforma={(note) => startInquiry(note)} />
 
       {/* Catalog & Categories Section */}
       <section className="section catalog-section" id="catalog">
@@ -608,7 +554,10 @@ export default function Page() {
           {/* Online Marketplace Banner */}
           <div className="mb-10 rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950 group">
             <img
-              src="/assets/aistudio/________________________112aa5ff.png"
+              src="/images/marketplace.webp"
+              width={1376}
+              height={768}
+              loading="lazy" decoding="async"
               alt="بازار آنلاین ماشین‌آلات - بیش از ۲۰۰,۰۰۰ آگهی نو و دست دوم آماده تحویل"
               className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-101"
             />
@@ -616,10 +565,10 @@ export default function Page() {
 
           {/* 8 Quick Category Visual Tiles */}
           <div className="category-grid mb-12">
-            {quickCategories.map(([label, title], index) => (
+            {CATEGORIES.filter((c) => c.tile).map(({ tile: label, value: title, match }, index) => (
               <button
                 type="button"
-                onClick={() => handleQuickCategoryClick(title)}
+                onClick={() => handleQuickCategoryClick(match)}
                 className="category-card text-right w-full cursor-pointer"
                 key={label}
               >
@@ -650,34 +599,31 @@ export default function Page() {
 
               <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
                 <select
+                  aria-label="دسته‌بندی"
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
                 >
                   <option value="همه">همه دسته‌ها</option>
-                  <option value="تراش و فرز">تراش و فرز (CNC)</option>
-                  <option value="پرس">پرس‌های هیدرولیک و مکانیکی</option>
-                  <option value="لیزر">برش لیزر و حکاکی</option>
-                  <option value="ربات">رباتیک و اتوماسیون</option>
-                  <option value="کارتن">کارتن‌سازی و بسته‌بندی</option>
-                  <option value="پلاستیک">پلاستیک و چاپ</option>
-                  <option value="کمپرسور">کمپرسورهای هوا</option>
-                  <option value="خطوط تولید">خطوط تولید کامل</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c.match} value={c.match}>{c.value}</option>
+                  ))}
                 </select>
 
                 <select
+                  aria-label="کشور"
                   value={selectedCountry}
                   onChange={(e) => setSelectedCountry(e.target.value)}
                   className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
                 >
                   <option value="همه">همه کشورها</option>
-                  <option value="آلمان">آلمان 🇩🇪</option>
-                  <option value="اتریش">اتریش 🇦🇹</option>
-                  <option value="سوئیس">سوئیس 🇨🇭</option>
-                  <option value="ایتالیا">ایتالیا 🇮🇹</option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
                 </select>
 
                 <select
+                  aria-label="وضعیت"
                   value={selectedCondition}
                   onChange={(e) => setSelectedCondition(e.target.value)}
                   className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
@@ -714,6 +660,32 @@ export default function Page() {
             </div>
           </div>
 
+          {catalogState === 'error' && (
+            <div role="alert" className="text-center py-10 text-sm text-slate-300">
+              کاتالوگ بارگذاری نشد.{' '}
+              <button onClick={fetchMachines} className="text-amber-400 font-bold cursor-pointer">
+                تلاش دوباره
+              </button>
+            </div>
+          )}
+          {catalogState === 'ready' && filteredMachines.length === 0 && (
+            <div className="text-center py-10 text-sm text-slate-300">
+              در حال حاضر دستگاهی با این مشخصات در کاتالوگ نیست.{' '}
+              <button
+                onClick={() =>
+                  startInquiry(
+                    `درخواست تأمین دستگاه: ${[searchQuery, selectedCategory, selectedCountry, selectedCondition]
+                      .filter((v) => v && v !== 'همه')
+                      .join('، ')}`,
+                  )
+                }
+                className="text-amber-400 font-bold cursor-pointer"
+              >
+                درخواست تأمین از اروپا
+              </button>
+            </div>
+          )}
+
           {/* Machinery Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredMachines.map((machine) => (
@@ -726,6 +698,7 @@ export default function Page() {
                     <img
                       src={machine.image}
                       alt={machine.title}
+                      loading="lazy"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       onError={(e) => {
@@ -803,14 +776,9 @@ export default function Page() {
 
       {/* Turnkey Complete Production Lines */}
       <ProductionLines
-        onSelectCategoryForInquiry={(catTitle) => {
-          setDeviceType(catTitle)
-          setMessage(`درخواست مشاوره تخصصی و پیش‌فاکتور برای "${catTitle}"`)
-          const el = document.getElementById('contact')
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth' })
-          }
-        }}
+        onSelectCategoryForInquiry={(title) =>
+          startInquiry(`درخواست مشاوره تخصصی و پیش‌فاکتور برای "${title}"`, title)
+        }
       />
 
       {/* Customer Testimonials & Social Proof */}
@@ -847,7 +815,10 @@ export default function Page() {
           {/* Process Infographic Roadmap Banner */}
           <div className="mb-10 rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950 group">
             <img
-              src="/assets/aistudio/__________________51c9aabe.jpg"
+              src="/images/process.webp"
+              width={1504}
+              height={704}
+              loading="lazy" decoding="async"
               alt="نحوه همکاری با European Machinery و فرآیند خرید ماشین‌آلات"
               className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-101"
             />
@@ -979,15 +950,13 @@ export default function Page() {
                       value={deviceType}
                       onChange={(e) => setDeviceType(e.target.value)}
                     >
-                      <option value="CNC و ماشین‌ابزار">تراش و فرز CNC</option>
-                      <option value="پرس و فلزکاری">پرس‌های هیدرولیک و مکانیکی</option>
-                      <option value="برش لیزر فایبر">برش لیزر فایبر صنعتی</option>
-                      <option value="رباتیک و اتوماسیون">رباتیک و اتوماسیون صنعتی</option>
-                      <option value="خط تولید کامل">خط کامل کارخانجات (تایر، لبنیات، کارتن)</option>
-                      <option value="بسته‌بندی و کارتن‌سازی">بسته‌بندی و کارتن‌سازی</option>
-                      <option value="صنایع پلاستیک و چاپ">صنایع پلاستیک و اکسترودر</option>
-                      <option value="کمپرسورهای هوا">کمپرسورهای اسکرو و فشارقوی</option>
-                      <option value="سایر">سایر تجهیزات صنعتی</option>
+                      {/* A type set from a card elsewhere on the page may not be in the list */}
+                      {!DEVICE_TYPES.some(([value]) => value === deviceType) && (
+                        <option value={deviceType}>{deviceType}</option>
+                      )}
+                      {DEVICE_TYPES.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
                     </select>
                   </label>
 
@@ -1022,7 +991,8 @@ export default function Page() {
                   <label className="flex items-center gap-2 pt-6 cursor-pointer">
                     <input
                       type="checkbox"
-                      defaultChecked
+                      checked={wantsCatalog}
+                      onChange={(e) => setWantsCatalog(e.target.checked)}
                       className="w-4 h-4 rounded text-amber-500"
                     />
                     <span className="text-xs text-slate-300">مایل به دریافت کاتالوگ PDF و لیست قیمت هستم</span>
@@ -1038,6 +1008,12 @@ export default function Page() {
                     placeholder="مدل مدنظر، ابعاد کورس، تناژ یا هرگونه سؤال فنی..."
                   />
                 </label>
+
+                {formError && (
+                  <p role="alert" className="text-sm text-red-400">
+                    {formError}
+                  </p>
+                )}
 
                 <button
                   type="submit"
@@ -1067,7 +1043,9 @@ export default function Page() {
           <div>
             <a href="#top" className="brand footer-brand" aria-label="European Machinery home">
               <img
-                src="/logo.png"
+                src="/images/logo.webp"
+              width={400}
+              height={151}
                 alt="European Machinery"
                 className="h-12 w-auto object-contain drop-shadow-md mb-3"
               />
@@ -1152,14 +1130,11 @@ export default function Page() {
       />
 
       {/* Admin Panel Modal */}
-      <AdminPanel
-        isOpen={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        onMachineUpdated={() => {
-          fetchMachines()
-          fetchStats()
-        }}
-      />
+      {adminOpen && (
+        <Suspense fallback={null}>
+          <AdminPanel onClose={() => setAdminOpen(false)} onMachineUpdated={fetchMachines} />
+        </Suspense>
+      )}
     </main>
   )
 }

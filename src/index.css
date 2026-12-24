@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@fontsource-variable/vazirmatn";
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -15,7 +16,7 @@
   --border-2: rgba(245, 158, 11, 0.35);
   --radius: 16px;
   --shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.6);
-  font-family: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Vazirmatn Variable', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   color-scheme: dark;
 }
 
@@ -187,17 +188,18 @@ body {
   color: var(--text);
 }
 
-@media (max-width: 992px) {
+@media (max-width: 1279px) {
   .nav-links {
     display: none;
   }
   .nav-links.nav-open {
     display: flex;
-    position: fixed;
-    top: 60px;
+    position: absolute;
+    top: 100%;
     right: 0;
     left: 0;
-    bottom: 0;
+    height: calc(100dvh - 68px);
+    overflow-y: auto;
     background: #0e141d;
     flex-direction: column;
     padding: 32px;
@@ -229,8 +231,12 @@ body {
   border-color: var(--accent);
   color: var(--accent);
 }
-@media (max-width: 768px) {
-  .phone-link { display: none; }
+/* The full desktop menu leaves no room for these below 1560px */
+@media (max-width: 768px), (min-width: 1280px) and (max-width: 1559px) {
+  .phone-link, .nav-catalog { display: none; }
+}
+@media (max-width: 480px) {
+  .nav-actions .button-primary { display: none; }
 }
 
 .search-button, .menu-button {
@@ -249,7 +255,7 @@ body {
   border-color: var(--accent);
   color: var(--accent);
 }
-@media (min-width: 993px) {
+@media (min-width: 1280px) {
   .menu-button { display: none; }
 }
 
@@ -342,7 +348,7 @@ body {
 .hero-image {
   position: absolute;
   inset: 0;
-  background-image: url('/assets/aistudio/photo_2026-01-09_11-56-53_5d66e12b.jpg');
+  background-image: url('/images/hero-background.webp');
   background-size: cover;
   background-position: center;
   filter: brightness(0.22) contrast(1.15);
@@ -727,7 +733,7 @@ body {
 .about-photo {
   aspect-ratio: 4/5;
   border-radius: var(--radius);
-  background: url('/assets/aistudio/20_____________________________f615628d.png') center/cover;
+  background: url('/images/about-office.webp') center/cover;
   border: 1px solid var(--border);
 }
 .about-badge {
@@ -1136,4 +1142,16 @@ body {
 @media (max-width: 640px) {
   .whatsapp-float span { display: none; }
   .whatsapp-float { padding: 14px; border-radius: 50%; }
+}
+
+/* Anchored sections stop below the sticky header */
+html { scroll-padding-top: 80px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
