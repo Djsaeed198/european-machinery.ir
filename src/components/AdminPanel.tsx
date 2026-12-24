@@ -179,7 +179,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, onMachineUpdate
         <div className="p-5 border-b border-white/10 bg-slate-900/95 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-black flex items-center justify-center text-sm shadow-md">
-              مدیریت
+              EM
             </span>
             <div>
               <h2 className="text-base font-bold text-white">
