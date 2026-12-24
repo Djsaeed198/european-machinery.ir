@@ -433,7 +433,7 @@ button { cursor: pointer; }
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .check input { width: 20px; height: 20px; }
 @media (max-width: 960px) { .contact { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 480px) { .contact-copy dl > div { grid-template-columns: 1fr 1.9fr; } .order { grid-template-columns: minmax(0, 1fr); margin-inline: -8px; } }
+@media (max-width: 480px) { .contact-copy dl > div { grid-template-columns: 1fr 2.5fr; } .order { grid-template-columns: minmax(0, 1fr); margin-inline: -8px; } }
 
 /* ---------- Footer and WhatsApp ---------- */
 .site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 48px; padding: 36px var(--gutter) 100px; background: var(--enamel-deep); color: var(--plate); }
